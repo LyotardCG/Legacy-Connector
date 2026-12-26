@@ -2,7 +2,7 @@ package org.kylebeep.legacyconnector.mixin;
 
 import net.minecraft.client.renderer.entity.EntityRenderers;
 import com.llamalad7.mixinextras.sugar.Local;
-import net.neoforged.fml.ModLoadingContext;
+import net.minecraftforge.fml.ModLoadingContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.spongepowered.asm.mixin.Mixin;

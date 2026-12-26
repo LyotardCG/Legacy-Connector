@@ -1,8 +1,7 @@
 package org.kylebeep.legacyconnector.mixin;
 
-import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import java.util.function.BooleanSupplier;
+import net.minecraft.util.thread.BlockableEventLoop;
 import org.kylebeep.legacyconnector.core.LegacyModLocks;
 import org.spongepowered.asm.mixin.Mixin;
 
@@ -12,10 +11,14 @@ import org.spongepowered.asm.mixin.Mixin;
  * and ends when the chunk is there and none of them is in the middle of the mod's code.
  */
 @Mixin(targets = "net.minecraft.server.level.ServerChunkCache$MainThreadExecutor")
-public abstract class ChunkWaitLendsModLocksMixin {
-    @WrapMethod(method = "managedBlock")
-    private void legacyconnector$lendModLocks(BooleanSupplier done, Operation<Void> original) {
-        if (done.getAsBoolean()) original.call(done);
-        else LegacyModLocks.lending(done, original::call);
+public abstract class ChunkWaitLendsModLocksMixin extends BlockableEventLoop<Runnable> {
+    private ChunkWaitLendsModLocksMixin(String name) {
+        super(name);
+    }
+
+    @Override
+    public void managedBlock(BooleanSupplier done) {
+        if (done.getAsBoolean()) super.managedBlock(done);
+        else LegacyModLocks.lending(done, super::managedBlock);
     }
 }

@@ -1,7 +1,7 @@
 package org.kylebeep.legacyconnector.mixin;
 
-import com.llamalad7.mixinextras.injector.ModifyReturnValue;
-import net.minecraft.client.Minecraft;
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import net.minecraft.client.Timer;
 import org.kylebeep.legacyconnector.mixinplugin.ReportUnapplied;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -11,9 +11,9 @@ import org.spongepowered.asm.mixin.injection.At;
  * {@code ticksPerSecond}): slow motion, tick rate changers, a paused replay. Nothing written: the game's own value; not applied: a warning at the title screen.
  */
 @ReportUnapplied
-@Mixin(Minecraft.class)
+@Mixin(Timer.class)
 public abstract class MinecraftTickLength1122Mixin {
-    @ModifyReturnValue(method = "getTickTargetMillis", at = @At("RETURN"), require = 0)
+    @ModifyExpressionValue(method = "advanceTime", at = @At(value = "FIELD", target = "Lnet/minecraft/client/Timer;msPerTick:F"))
     private float legacyconnector$legacyTimer(float millis) {
         return legacyconnector.v1_12_2.net.minecraft.util.Timer.mcc$clientTickLength(millis);
     }

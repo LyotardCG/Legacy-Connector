@@ -67,6 +67,7 @@ public final class WorldQuestionScreen extends Screen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partial) {
+        renderBackground(graphics);
         super.render(graphics, mouseX, mouseY, partial);
         graphics.drawCenteredString(font, title, width / 2, 14, 0xFFFFFF);
     }

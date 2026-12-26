@@ -22,7 +22,7 @@ import org.kylebeep.legacyconnector.v1_7_10.adapter.LegacyBlockAdapter;
 public final class LegacyWaterOverlay {
     private LegacyWaterOverlay() {}
 
-    private static final ResourceLocation UNDERWATER = ResourceLocation.withDefaultNamespace("textures/misc/underwater.png");
+    private static final ResourceLocation UNDERWATER = new ResourceLocation("textures/misc/underwater.png");
     /** ItemRenderer.renderWaterOverlayTexture (1.12.2), renderWarpedTextureOverlay (1.7.10): the alpha of the colour. */
     private static final float ALPHA = 0.5F;
 
@@ -32,7 +32,7 @@ public final class LegacyWaterOverlay {
         var block = player.level().getBlockState(eyes(player)).getBlock();
         if (afterFire ? !(block instanceof LegacyBlockAdapter) : !(block instanceof Legacy1122Block)) return;
         if (!insideLegacyWater(player, block)) return;
-        if (net.neoforged.neoforge.client.ClientHooks.renderWaterOverlay(player, pose)) return;
+        if (net.minecraftforge.client.ForgeHooksClient.renderWaterOverlay(player, pose)) return;
         var level = player.level();
         float light = LightTexture.getBrightness(level.dimensionType(), level.getMaxLocalRawBrightness(eyes(player)));
         RenderSystem.setShader(GameRenderer::getPositionTexShader);
@@ -42,12 +42,13 @@ public final class LegacyWaterOverlay {
         RenderSystem.setShaderColor(light, light, light, ALPHA);
         float u = -player.getYRot() / 64.0F, v = player.getXRot() / 64.0F;
         var matrix = pose.last().pose();
-        var buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
-        buffer.addVertex(matrix, -1.0F, -1.0F, -0.5F).setUv(4.0F + u, 4.0F + v);
-        buffer.addVertex(matrix, 1.0F, -1.0F, -0.5F).setUv(u, 4.0F + v);
-        buffer.addVertex(matrix, 1.0F, 1.0F, -0.5F).setUv(u, v);
-        buffer.addVertex(matrix, -1.0F, 1.0F, -0.5F).setUv(4.0F + u, v);
-        BufferUploader.drawWithShader(buffer.buildOrThrow());
+        var buffer = Tesselator.getInstance().getBuilder();
+        buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
+        buffer.vertex(matrix, -1.0F, -1.0F, -0.5F).uv(4.0F + u, 4.0F + v).endVertex();
+        buffer.vertex(matrix, 1.0F, -1.0F, -0.5F).uv(u, 4.0F + v).endVertex();
+        buffer.vertex(matrix, 1.0F, 1.0F, -0.5F).uv(u, v).endVertex();
+        buffer.vertex(matrix, -1.0F, 1.0F, -0.5F).uv(4.0F + u, v).endVertex();
+        BufferUploader.drawWithShader(buffer.end());
         RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
         RenderSystem.disableBlend();
     }

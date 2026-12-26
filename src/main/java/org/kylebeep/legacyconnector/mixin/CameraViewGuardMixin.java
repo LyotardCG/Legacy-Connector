@@ -9,9 +9,9 @@ import org.spongepowered.asm.mixin.Mixin;
 /** The camera's angles after all hooks and events ({@link ViewGuard}). */
 @Mixin(value = Camera.class, priority = 3000)
 public abstract class CameraViewGuardMixin {
-    @WrapMethod(method = "setRotation(FFF)V", require = 0)
-    private void legacyconnector$usableAngles(float yaw, float pitch, float roll, Operation<Void> original) {
-        if (ViewGuard.usableAngles(yaw, pitch, roll, (Camera) (Object) this)) original.call(yaw, pitch, roll);
-        else original.call(ViewGuard.angle(yaw), ViewGuard.angle(pitch), ViewGuard.angle(roll));
+    @WrapMethod(method = "setRotation(FF)V", require = 0)
+    private void legacyconnector$usableAngles(float yaw, float pitch, Operation<Void> original) {
+        if (ViewGuard.usableAngles(yaw, pitch, 0, (Camera) (Object) this)) original.call(yaw, pitch);
+        else original.call(ViewGuard.angle(yaw), ViewGuard.angle(pitch));
     }
 }

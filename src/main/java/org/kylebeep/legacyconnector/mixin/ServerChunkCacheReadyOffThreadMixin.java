@@ -4,7 +4,7 @@ import net.minecraft.server.level.ServerChunkCache;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunk;
-import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.chunk.ChunkStatus;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -24,11 +24,11 @@ public abstract class ServerChunkCacheReadyOffThreadMixin {
     @Final
     Thread mainThread;
 
-    @Inject(method = "getChunk(IILnet/minecraft/world/level/chunk/status/ChunkStatus;Z)Lnet/minecraft/world/level/chunk/ChunkAccess;", at = @At("HEAD"),
+    @Inject(method = "getChunk(IILnet/minecraft/world/level/chunk/ChunkStatus;Z)Lnet/minecraft/world/level/chunk/ChunkAccess;", at = @At("HEAD"),
             cancellable = true, require = 0)
     private void legacyconnector$readyWithoutWaiting(int x, int z, ChunkStatus status, boolean load, CallbackInfoReturnable<ChunkAccess> cir) {
         if (Thread.currentThread() == this.mainThread || status != ChunkStatus.FULL) return;
         var holder = ((ServerChunkCache) (Object) this).getVisibleChunkIfPresent(ChunkPos.asLong(x, z));
-        if (holder != null && holder.getChunkIfPresent(ChunkStatus.FULL) instanceof LevelChunk chunk) cir.setReturnValue(chunk);
+        if (holder != null && holder.getFutureIfPresent(ChunkStatus.FULL).getNow(net.minecraft.server.level.ChunkHolder.UNLOADED_CHUNK).left().orElse(null) instanceof LevelChunk chunk) cir.setReturnValue(chunk);
     }
 }

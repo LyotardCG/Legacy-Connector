@@ -55,12 +55,12 @@ public final class CameraWatch {
         Minecraft mc = Minecraft.getInstance();
         Camera camera = mc.gameRenderer.getMainCamera();
         line(out, "camera position", () -> camera.getPosition());
-        line(out, "camera pitch, yaw, roll", () -> camera.getXRot() + ", " + camera.getYRot() + ", " + camera.getRoll());
+        line(out, "camera pitch, yaw", () -> camera.getXRot() + ", " + camera.getYRot());
         line(out, "camera rotation", () -> camera.rotation());
         line(out, "camera eye height, before", () -> camera.eyeHeight + ", " + camera.eyeHeightOld);
-        line(out, "partial tick of the camera, of the timer", () -> camera.getPartialTickTime() + ", " + mc.getTimer().getGameTimeDeltaPartialTick(true));
+        line(out, "partial tick", () -> mc.getFrameTime());
         line(out, "field of view: setting, with it, without", () -> mc.options.fov().get() + ", "
-                + mc.gameRenderer.getFov(camera, camera.getPartialTickTime(), true) + ", " + mc.gameRenderer.getFov(camera, camera.getPartialTickTime(), false));
+                + mc.gameRenderer.getFov(camera, mc.getFrameTime(), true) + ", " + mc.gameRenderer.getFov(camera, mc.getFrameTime(), false));
         line(out, "projection for 70 degrees", () -> "\n" + mc.gameRenderer.getProjectionMatrix(70.0));
         line(out, "far plane", () -> mc.gameRenderer.getDepthFar());
         line(out, "window, main target", () -> mc.getWindow().getWidth() + "x" + mc.getWindow().getHeight() + ", "

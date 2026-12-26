@@ -21,7 +21,7 @@ public abstract class ClientPacketListenerWinGameReturnLegacyMixin {
         if (!WinGameReturn.is(packet)) return;
         Minecraft minecraft = Minecraft.getInstance();
         ((ClientPacketListener) (Object) this).send(new ServerboundClientCommandPacket(ServerboundClientCommandPacket.Action.PERFORM_RESPAWN));
-        minecraft.setScreen(new ReceivingLevelScreen(() -> false, ReceivingLevelScreen.Reason.OTHER));
+        minecraft.setScreen(new ReceivingLevelScreen());
         ci.cancel();
     }
 }

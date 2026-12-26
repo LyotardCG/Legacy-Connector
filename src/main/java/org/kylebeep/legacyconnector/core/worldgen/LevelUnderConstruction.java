@@ -27,7 +27,7 @@ public final class LevelUnderConstruction {
     static ServerLevel find(ResourceLocation id) {
         ServerLevel level = LEVEL.get();
         if (level != null && level.dimension().location().equals(id)) return level;
-        var server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+        var server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
         return server == null ? null : server.getLevel(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.DIMENSION, id));
     }
 }

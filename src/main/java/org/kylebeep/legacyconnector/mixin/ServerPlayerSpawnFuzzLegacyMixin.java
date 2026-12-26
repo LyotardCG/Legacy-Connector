@@ -9,7 +9,7 @@ import org.kylebeep.legacyconnector.v1_12_2.bridge.LegacySpawn1122;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * Where players appear: how far from the spawn point in an overworld of a 1.7.10 or 1.12.2 world type ({@code WorldType.getSpawnFuzz}; a skyblock wants its
@@ -17,13 +17,15 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  */
 @Mixin(ServerPlayer.class)
 public abstract class ServerPlayerSpawnFuzzLegacyMixin {
-    @Inject(method = "adjustSpawnLocation", at = @At("HEAD"), cancellable = true, require = 0)
-    private void legacyconnector$providerSpot(ServerLevel level, BlockPos pos, CallbackInfoReturnable<BlockPos> cir) {
+    @Inject(method = "fudgeSpawnLocation", at = @At("HEAD"), cancellable = true, require = 0)
+    private void legacyconnector$providerSpot(ServerLevel level, CallbackInfo ci) {
         BlockPos spot = LegacySpawn1122.playerSpot(level, (ServerPlayer) (Object) this);
-        if (spot != null) cir.setReturnValue(spot);
+        if (spot == null) return;
+        ((ServerPlayer) (Object) this).moveTo(spot, 0.0F, 0.0F);
+        ci.cancel();
     }
 
-    @ModifyExpressionValue(method = "adjustSpawnLocation", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/MinecraftServer;getSpawnRadius(Lnet/minecraft/server/level/ServerLevel;)I"), require = 0)
+    @ModifyExpressionValue(method = "fudgeSpawnLocation", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/MinecraftServer;getSpawnRadius(Lnet/minecraft/server/level/ServerLevel;)I"), require = 0)
     private int legacyconnector$typeSpawnFuzz(int radius, @Local(argsOnly = true) ServerLevel level) {
         return LegacySpawn1122.radius(level, radius);
     }

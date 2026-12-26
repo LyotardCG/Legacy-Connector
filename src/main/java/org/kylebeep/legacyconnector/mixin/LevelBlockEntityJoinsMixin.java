@@ -30,7 +30,7 @@ public abstract class LevelBlockEntityJoinsMixin implements BlockEntityJoins.Hol
         return legacyconnector$joinOrder;
     }
 
-    @WrapOperation(method = "addFreshBlockEntities", at = @At(value = "INVOKE", target = "Ljava/util/ArrayList;addAll(Ljava/util/Collection;)Z"))
+    @WrapOperation(method = "addFreshBlockEntities", remap = false, at = @At(value = "INVOKE", target = "Ljava/util/ArrayList;addAll(Ljava/util/Collection;)Z"))
     private boolean legacyconnector$joined(ArrayList<BlockEntity> list, Collection<BlockEntity> joining, Operation<Boolean> original) {
         BlockEntityJoins.joined((Level) (Object) this, joining, rest -> original.call(list, rest));
         return true;

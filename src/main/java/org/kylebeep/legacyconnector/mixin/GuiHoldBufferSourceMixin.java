@@ -11,9 +11,9 @@ import org.spongepowered.asm.mixin.Mixin;
 /** Legacy rectangles held back ({@link GuiHold}) that the buffer source draws because another type begins are drawn as they would have been. */
 @Mixin(MultiBufferSource.BufferSource.class)
 public abstract class GuiHoldBufferSourceMixin {
-    @WrapMethod(method = "endBatch(Lnet/minecraft/client/renderer/RenderType;Lcom/mojang/blaze3d/vertex/BufferBuilder;)V")
-    private void legacyconnector$held(RenderType type, BufferBuilder builder, Operation<Void> original) {
-        if (GuiHold.ends(type)) GuiHold.white(() -> original.call(type, builder));
-        else original.call(type, builder);
+    @WrapMethod(method = "endBatch(Lnet/minecraft/client/renderer/RenderType;)V")
+    private void legacyconnector$held(RenderType type, Operation<Void> original) {
+        if (GuiHold.ends(type)) GuiHold.white(() -> original.call(type));
+        else original.call(type);
     }
 }
