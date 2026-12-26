@@ -243,6 +243,8 @@ public final class LegacyConnectorForge {
         // ids of former builds in a saved world's registry snapshot
         game.addListener(org.kylebeep.legacyconnector.forge.compat.RegistryAliases::remapMissing);
         // renamed legacy biomes (core/NameMappings): their old ids resolve in the server's biome registry before any level reads a chunk
+        // chunks of a world made before 0.6.3 name old mods' structures legacy/<name>
+        game.addListener((net.minecraftforge.event.server.ServerAboutToStartEvent e) -> org.kylebeep.legacyconnector.core.worldgen.LegacyStructureNames.addAliases(e.getServer().registryAccess()));
         game.addListener((net.minecraftforge.event.server.ServerAboutToStartEvent e) -> org.kylebeep.legacyconnector.core.NameMappings.addAliases(
                 org.kylebeep.legacyconnector.core.NameMappings.Kind.BIOME, e.getServer().registryAccess().registryOrThrow(Registries.BIOME)));
         // the same for biomes and enchantments a mod renamed itself (core/MissingContent)

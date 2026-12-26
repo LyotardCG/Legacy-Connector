@@ -50,7 +50,7 @@ sourceSets.main.resources.srcDirs = ['src/forge/resources']
 // the layer's own data tables (sound ids, mappings) from the NeoForge tree; its META-INF, mixin configs and 1.21 data/assets stay out
 // shortcut: other src/main/resources shaders and data/ are not ported yet (1.21 formats), add them once checked against 1.20.1; core/depth_mask uses the 1.20.1 format already
 processResources {
-    from('src/main/resources') { include 'legacyconnector/**', 'assets/legacyconnector/textures/**', 'assets/legacyconnector/lang/**', 'assets/legacyconnector/shaders/core/**' }
+    from('src/main/resources') { include 'legacyconnector/**', 'assets/legacyconnector/textures/**', 'assets/legacyconnector/lang/**', 'assets/legacyconnector/blockstates/**', 'assets/legacyconnector/shaders/core/**' }
 }
 
 def shimIndexFile = layout.buildDirectory.file('generated/shimIndex/legacyconnector/shim-index.txt')

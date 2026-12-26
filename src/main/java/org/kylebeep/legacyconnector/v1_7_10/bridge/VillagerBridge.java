@@ -113,6 +113,9 @@ public final class VillagerBridge {
     /** Villagers saved while the professions were {@code legacyconnector:villager_<id>} keep their job. */
     private static void aliasOldKey(int id, ResourceLocation key) {
         org.kylebeep.legacyconnector.forge.compat.RegistryAliases.add(BuiltInRegistries.VILLAGER_PROFESSION, new ResourceLocation("legacyconnector", "villager_" + id), key);
+        // the 1.20.1 port before 0.6.3 registered them as minecraft:villager_<id>
+        ResourceLocation ported = new ResourceLocation("villager_" + id);
+        if (!ported.equals(key)) org.kylebeep.legacyconnector.forge.compat.RegistryAliases.add(BuiltInRegistries.VILLAGER_PROFESSION, ported, key);
     }
 
     public static void registerSkin(int id, ResourceLocation skin) {
